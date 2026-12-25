@@ -44,6 +44,10 @@ jobs:
           curl -fsSL -o /tmp/start-cli.deb https://github.com/Start9Labs/start-os/releases/download/start-cli%2Fv3.0.0/start-cli_3.0.0_amd64.deb
           sudo apt-get install -y /tmp/start-cli.deb
           start-cli --version
+      - name: Init StartOS packaging workspace and CI signing key
+        run: |
+          (cd .. && start-cli s9pk init-workspace)
+          start-cli init-key || true
       - run: npm ci
       - name: Build images and pack x86_64 .s9pk
         run: make x86
