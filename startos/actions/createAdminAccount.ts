@@ -90,7 +90,7 @@ export const createAdminAccount = sdk.Action.withInput(
   async ({ effects }) => ({
     name: i18n('Create Admin Account'),
     description: i18n(
-      'Create a Westara admin account with its household directly, without the /setup page. Use it for the first account or to add another admin.',
+      'Create a Westara admin account with its own household. Use this for the first account or to add another household admin.',
     ),
     warning: i18n(
       'If accounts already exist, this adds another admin account with its own household. An email that is already used is refused. A generated password is shown ONCE in the result and never saved or logged.',

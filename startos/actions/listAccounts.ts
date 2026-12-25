@@ -57,7 +57,7 @@ export const listAccounts = sdk.Action.withoutInput(
         version: '1',
         title: i18n('Westara Accounts'),
         message: i18n(
-          'No accounts exist yet. Run the action "Create Admin Account", or open Launch UI and visit /setup, to create the first admin account.',
+          'No accounts exist yet. Run the action "Create Admin Account" to create the first admin account.',
         ),
         result: null,
       }

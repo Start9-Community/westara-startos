@@ -12,7 +12,7 @@ If you cannot use GitHub, email **support@westara.io** with "Security" in the su
 
 Please include:
 
-- what an attacker could do, and what they would need first (an account, a household invite, network access)
+- what an attacker could do, and what they would need first (an account, network access)
 - steps to reproduce, or a proof of concept
 - the package version and StartOS version you tested
 
@@ -29,11 +29,11 @@ Please include:
 - PostgreSQL listens on `127.0.0.1` inside the service only.
 - The app connects as a database role with row-level security forced on every tenant table. Migrations run as the owner role in a separate step.
 - Household fields are encrypted (AES-256-GCM, one envelope per household).
-- Public registration is off by default. The first account is created with the **Create Admin Account** action, or at `/setup` while no account exists.
+- Accounts are created only by the server administrator via StartOS Actions (**Create Admin Account** and **Add Household Member**). Self-service registration is disabled in sovereign mode.
 
 ### Passwords set through actions
 
-Generated or typed passwords from **Create Admin Account** and **Reset Account Password** are not stored or logged. A generated password is shown once in the action result.
+Generated or typed passwords from **Create Admin Account**, **Add Household Member**, and **Reset Account Password** are not stored or logged. A generated password is shown once in the action result.
 
 ### Backups
 
@@ -41,4 +41,4 @@ A backup contains a PostgreSQL dump plus volume `main`. It is as sensitive as th
 
 ### Network
 
-Outbound calls: public price services, and any bank, broker or email service you enable. No telemetry.
+Outbound calls: public price services, and any bank or broker connection you enable. Self-hosted installs send no outbound email and no telemetry.

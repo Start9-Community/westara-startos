@@ -1,0 +1,62 @@
+name: Build and Check
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*_*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Type-check, SDK lint, format, and bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+      - name: StartOS SDK lint
+        run: node node_modules/@start9labs/start-sdk/lint.mjs
+      - name: Prettier format check
+        run: npx prettier --config node_modules/@start9labs/start-sdk/prettier.config.json --check startos
+      - name: Bundle StartOS entrypoint
+        run: npx ncc build startos/index.ts -o javascript
+
+  pack:
+    name: Build OCI images and pack x86_64 .s9pk
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: docker/setup-buildx-action@v3
+      - name: Install start-cli
+        run: |
+          START_CLI_URL="$(curl -fsSL https://api.github.com/repos/Start9Labs/start-os/releases/latest | jq -r '.assets[] | select(.name | test("start-cli.*x86_64.*\\.tar\\.gz$|start-cli-x86_64-linux$")) | .browser_download_url' | head -n1)"
+          if [ -z "$START_CLI_URL" ]; then
+            echo "Could not resolve start-cli release asset URL" >&2
+            exit 1
+          fi
+          curl -fsSL "$START_CLI_URL" -o /tmp/start-cli-dl
+          if file /tmp/start-cli-dl | grep -qi gzip; then
+            tar -xzf /tmp/start-cli-dl -C /usr/local/bin
+          else
+            install -m 0755 /tmp/start-cli-dl /usr/local/bin/start-cli
+          fi
+          start-cli --version
+      - run: npm ci
+      - name: Build images and pack x86_64 .s9pk
+        run: make x86
+      - name: Verify packed manifest and docs
+        run: make verify-packed
+      - name: Write SHA256SUMS
+        run: sha256sum westara_x86_64.s9pk > SHA256SUMS && cat SHA256SUMS

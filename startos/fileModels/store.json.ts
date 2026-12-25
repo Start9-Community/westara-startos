@@ -3,12 +3,6 @@ import { sdk } from '../sdk'
 
 const shape = z.looseObject({
   primaryUrl: z.string().optional().catch(undefined),
-  // Self-host settings persisted on volume main
-  registrationEnabled: z.boolean().optional().catch(undefined),
-  sovereignSetupToken: z.string().optional().catch(undefined),
-  resendApiKey: z.string().optional().catch(undefined),
-  emailFrom: z.string().optional().catch(undefined),
-  emailReplyTo: z.string().optional().catch(undefined),
   // Generated once on install, never shown, never regenerated.
   // Losing BOOK_SECRETS_KEY or INTEGRATION_SECRETS_KEY makes encrypted fields unreadable.
   postgresOwnerPassword: z.string().optional().catch(undefined),

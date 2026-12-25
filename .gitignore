@@ -1,17 +1,6 @@
-*.oci.tar
-*.s9pk
-startos/*.js
 node_modules/
-.DS_Store
-.vscode/
-docker-images
-javascript
-ncc-cache
-
-# local files that must never be committed
-.env
-.env.*
-*.log
-*.pem
-*.key
+javascript/
+*.s9pk
+*.oci.tar
 SHA256SUMS
+.DS_Store

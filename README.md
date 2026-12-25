@@ -1,233 +1,197 @@
-# Westara for StartOS
+<p align="center">
+  <img src="icon.png" alt="Westara Logo" width="21%">
+</p>
 
-[Westara](https://github.com/westara/westara) is a self-hosted app for household finances and net worth: accounts, budgets, portfolio and net worth in one place. This repository holds the **StartOS package** for Westara. It wraps the Westara app and a local PostgreSQL database into one service that you install on a Start9 server (or any StartOS device).
+# Westara on StartOS
 
-Your data stays on your server. Household fields are encrypted with keys that are created on your device and never leave it.
+> Everything not listed in this document should behave the same as upstream
+> Westara. If a feature, setting, or behavior is not mentioned here, the
+> upstream documentation is accurate and fully applicable — see the
+> Documentation section of `instructions.md` for links.
 
-| | |
-|---|---|
-| Package id | `westara` |
-| Package version | `1.1.24:0` (Westara `v1.1.24`) |
-| StartOS | 0.4.x (built for 0.4.3, StartOS SDK 5.0.1) |
-| Architecture | `x86_64` only |
-| Memory | 2 GB RAM minimum |
-| Licence | AGPL-3.0-only |
+Westara is an open-source, self-hosted household finance and net-worth application licensed under AGPL-3.0-only ([upstream repository](https://github.com/westara/westara)). This StartOS package runs Westara in sovereign mode with a bundled local PostgreSQL database and an internal background scheduler.
 
-## Contents
+---
 
-- [Requirements](#requirements)
-- [Install](#install)
-- [First login](#first-login)
+## Table of Contents
+
+- [Image and Container Runtime](#image-and-container-runtime)
+- [Volume and Data Layout](#volume-and-data-layout)
+- [File Models](#file-models)
+- [Dependencies](#dependencies)
+- [Network Access and Interfaces](#network-access-and-interfaces)
+- [Installation and First-Run Flow](#installation-and-first-run-flow)
 - [Actions](#actions)
-- [Access from your LAN, Tor or a VPN](#access-from-your-lan-tor-or-a-vpn)
-- [Backups and restore](#backups-and-restore)
-- [Upgrades and rollback](#upgrades-and-rollback)
-- [What runs inside the service](#what-runs-inside-the-service)
-- [Build from source](#build-from-source)
-- [Versioning](#versioning)
-- [Security](#security)
-- [Licence](#licence)
-- [Support](#support)
+- [Tasks](#tasks)
+- [Health Checks](#health-checks)
+- [Backups and Restore](#backups-and-restore)
+- [Limitations and Differences](#limitations-and-differences)
+- [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
 
-## Requirements
+---
 
-- A Start9 server or other device running **StartOS 0.4.x**.
-- **x86_64** CPU. There is no ARM build.
-- At least **2 GB of RAM** for the service.
-- About 250 MB of free disk space for the package, plus room for your data and backups.
+## Image and Container Runtime
 
-## Install
+This package bundles two OCI images built for x86_64: the Westara application image built from upstream source in sovereign mode, and a digest-pinned Alpine PostgreSQL image. Four subcontainers run inside the service: one for PostgreSQL, one oneshot for database preparation and migrations, one for the Next.js web application, and one for the internal scheduler.
 
-1. Open the [Releases](https://github.com/westara/westara-startos/releases) page and download `westara_x86_64.s9pk` and `SHA256SUMS` from the release you want.
-2. Check the download:
-   ```bash
-   sha256sum -c SHA256SUMS          # Linux
-   shasum -a 256 westara_x86_64.s9pk # macOS: compare with the line in SHA256SUMS
-   ```
-   On Windows (PowerShell): `Get-FileHash .\westara_x86_64.s9pk -Algorithm SHA256`. Continue only if the values match.
-3. In StartOS, open **System → Sideload a Service**, choose `westara_x86_64.s9pk`, and wait for the upload and install to finish.
-4. Start Westara and wait until **Database**, **Web Interface** and **Scheduler** are green.
+| Subcontainer | Image ID | Role | Network |
+| --- | --- | --- | --- |
+| `postgres-sub` | `postgres` | Local PostgreSQL database | Listens on `127.0.0.1:5432` only |
+| `prepare-db-sub` | `main` | Oneshot running `node scripts/prepare-self-host-db.mjs` | Connects to local PostgreSQL |
+| `westara-sub` | `main` | Web application (`./entrypoint.sh`) | Listens on port `3003` |
+| `cron-sub` | `main` | Internal scheduler (`node scripts/run-internal-cron.mjs`) | Calls `http://127.0.0.1:3003` |
 
-To update an existing install, sideload the newer `.s9pk` the same way. Your data and settings are kept. See [Upgrades and rollback](#upgrades-and-rollback).
+StartOS injects the runtime environment variables (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEXTAUTH_URL`, `AUTH_URL`, `NEXTAUTH_SECRET`, `AUTH_SECRET`, `CRON_SECRET`, `INTEGRATION_SECRETS_KEY`, `BOOK_SECRETS_KEY`, `INTERNAL_CRON_ENABLED`) from generated secrets and the configured Primary URL. PostgreSQL uses two roles: an owner role (`westara_owner`) for migrations and admin CLI actions, and a row-level-security application role (`captain_app`) for runtime queries.
 
-## First login
+---
 
-Westara on StartOS has no default account or password. You create the first account yourself, and it becomes the household admin.
+## Volume and Data Layout
 
-1. Open **Actions → Set Primary URL** and pick the address you will use to open Westara, for example its `.local` LAN address. Sign-in links use this address. Westara restarts to apply it.
-2. Open **Actions → Create Admin Account**. Enter the admin email, and optionally a display name, base currency (EUR, USD, CHF or GBP) and timezone.
-   - Leave both password fields empty to get a random password. It is shown **once**, so copy it before you close the result.
-   - Or type your own password twice.
-3. Open **Launch UI**, sign in with that email and password, and change the password if you like.
+Persistent state is split across two package-owned StartOS volumes so database storage and service secrets stay cleanly separated.
 
-You can also create the first account at `/setup` in the web interface, but only while no account exists. Once any account exists, `/setup` redirects to the login page. **Create Admin Account** always works, so it is the recommended way.
+| Volume | Mountpoint | Subcontainer | Contents |
+| --- | --- | --- | --- |
+| `db` | `/var/lib/postgresql` | `postgres-sub` | PostgreSQL data directory (`/var/lib/postgresql/data`, UTF-8, `C.UTF-8` locale) |
+| `main` | Package file helper root | StartOS host | `store.json` containing the Primary URL and generated service secrets |
 
-Public sign-up is off by default. Invite other household members from inside Westara with a copyable invite link, or by email if you set up email delivery.
+---
+
+## File Models
+
+The package manages a single JSON file model on volume `main` that holds the Primary URL and the six generated secrets.
+
+- `store.json` (volume `main`): stores `primaryUrl`, `postgresOwnerPassword`, `captainAppPassword`, `nextauthSecret`, `cronSecret`, `integrationSecretsKey`, and `bookSecretsKey`.
+
+All six secrets are generated once on fresh install during `initializeService`. On update or restore, the package verifies that all six keys exist and refuses to start if any are missing, rather than regenerating encryption keys that would render encrypted household fields unreadable.
+
+---
+
+## Dependencies
+
+None. Westara bundles its own local PostgreSQL instance and requires no other StartOS services.
+
+---
+
+## Network Access and Interfaces
+
+Westara exposes a single HTTP web interface through StartOS MultiHost and keeps PostgreSQL bound strictly to loopback.
+
+| Interface ID | Type | Internal Port | Protocol | Notes |
+| --- | --- | --- | --- | --- |
+| `ui` | UI | `3003` | HTTP (TLS terminated by StartOS) | Exported via `ui-multi`; preferred launcher address follows `primaryUrl` |
+
+PostgreSQL listens only on `127.0.0.1:5432` inside the service network namespace and is never exposed outside the service. Outbound network traffic is limited to public market-price lookups performed by the scheduler and any bank or broker connection you configure inside Westara.
+
+---
+
+## Installation and First-Run Flow
+
+Installing Westara initializes the six secrets in `store.json`, starts PostgreSQL, runs database preparation and migrations, and starts the web application and scheduler. No default user account is created automatically.
+
+After the service starts and all health checks turn green, the administrator runs **Set Primary URL** to bind the LAN, Tor, or VPN address used for authentication callbacks, and then runs **Create Admin Account** to provision the first household owner. Additional household members are added by the administrator through **Add Household Member**.
+
+---
 
 ## Actions
 
-All settings for the self-hosted service are under **Actions** on the Westara service page in StartOS.
+Every administrative operation runs against the local PostgreSQL database using the owner role or updates `store.json`. Generated passwords are displayed once in the StartOS action result and never stored or logged; typed passwords are never echoed or logged.
 
-| Action | What it does |
-|---|---|
-| **Set Primary URL** (`set-primary-url`) | Chooses the LAN, Tor or VPN address that Westara puts into sign-in links and redirects. Restarts Westara. |
-| **Registration & Setup** (`configure-registration`) | Turns public sign-ups on or off (default: off, invite only). You can also set an optional one-time setup token that `/setup` asks for until the first account exists. Restarts Westara. |
-| **Email Delivery (Resend)** (`configure-email`) | Optionally sets up outbound email with your own [Resend](https://resend.com) API key, a verified sender address and an optional Reply-To address. The API key is masked. Leave it empty to run without email; invites still work through copyable links. Generic SMTP is not supported. Restarts Westara. |
-| **Create Admin Account** (`create-admin-account`) | Creates an admin account with its own household: email, optional display name, base currency, optional timezone, and either your own password or a generated one shown once. If accounts already exist, it adds another admin with a separate household. An email that is already in use is refused. |
-| **List Accounts** (`list-accounts`) | Lists the accounts in your local database, sorted by email, and shows whether each has two-factor authentication (2FA) on. |
-| **Reset Account Password** (`reset-account-password`) | Sets a new password for an existing account: a generated one shown once, or your own typed twice. It signs the account out everywhere, and can optionally clear 2FA if the authenticator was lost. |
-| **Check Health** (`check-health`) | Checks `/api/health/ready` and reports the status of the environment, database, migrations and database role (row-level security). |
+| Action ID | When to run | Cost / Side effects | Repeatable |
+| --- | --- | --- | --- |
+| `set-primary-url` | After install or whenever the access URL changes | Updates `store.json` and restarts Westara | Yes |
+| `create-admin-account` | To create the first household owner or an additional independent household admin | Inserts user, household, and membership rows; refuses duplicate emails | Safe on retry (duplicate email fails cleanly) |
+| `add-household-member` | To add a login (member, admin, or viewer) to an existing household | Inserts user and membership rows (max 6 people per household) | Yes (existing member is a no-op; password unchanged) |
+| `list-accounts` | To inspect existing account emails and 2FA status | Read-only query | Yes |
+| `reset-account-password` | When a user forgets their password or loses their 2FA device | Updates password hash, revokes all active sessions, optionally clears 2FA | Yes |
+| `disable-account` | To suspend or re-enable a login without deleting household data | Prefixes or strips the stored password hash, revokes sessions and MCP grants; blocks disabling the last enabled owner/admin | Yes (same state is a no-op) |
+| `check-health` | To verify app readiness on demand | Read-only HTTP request to `/api/health/ready` inside the service | Yes |
 
-Passwords typed into or generated by these actions are never saved in the action history or written to the logs.
+---
 
-## Access from your LAN, Tor or a VPN
+## Tasks
 
-- **LAN:** use the address you chose as Primary URL. For the `https` address, your browser must trust your server's root certificate (see "Trusting your Root CA" in the StartOS documentation).
-- **Tor or remote access:** install the Tor service on StartOS, or use a VPN such as Tailscale or WireGuard, then choose that address as Primary URL.
-- Use one address at a time. Signing in at an address other than the Primary URL can fail.
+The package registers one important StartOS task so administrators select the authentication URL before signing in.
 
-## Backups and restore
+- `set-primary-url` (severity: `important`): prompts the administrator to choose the address Westara uses for sign-in links and callbacks.
 
-- Create backups in StartOS under the service's **Backups**, or for the whole server.
-- A Westara backup contains the **database** (as a PostgreSQL dump) and the **keys and settings** (`store.json`: database passwords, encryption keys, Primary URL, email settings).
-- The encryption keys are created once at install and never shown or recreated. A restore brings back the same keys, so encrypted household fields stay readable. If the keys are missing, Westara refuses to start instead of creating new ones.
-- A backup is as sensitive as the server itself. StartOS encrypts it with your backup password. Keep that password safe: without the backup and its password, encrypted data cannot be recovered.
-- Test a restore once after your first backup.
+---
 
-## Upgrades and rollback
+## Health Checks
 
-- **Upgrade:** download the newer `.s9pk`, check its SHA-256, and sideload it over the installed version. Do not uninstall first. On start, Westara applies any new database migrations automatically.
-- **Before every upgrade:** create a StartOS backup of Westara.
-- **Rollback:** StartOS does not allow downgrading to an older package version. To go back, restore the backup you made before the upgrade. Data created after that backup is not in it.
+Three daemon health checks monitor database readiness, web interface availability, and the background scheduler.
 
-## What runs inside the service
+| Check ID | Display Name | Mechanism |
+| --- | --- | --- |
+| `postgres` | Database | `pg_isready -h 127.0.0.1 -U westara_owner -d westara` |
+| `westara` | Web Interface | TCP port check on port `3003` |
+| `cron` | Scheduler | Reports running once `westara` is up and `cron-sub` starts |
 
-| Process | Kind | Job |
-|---|---|---|
-| `postgres` | daemon | PostgreSQL 16.16 (pinned by digest), reachable only inside the service, volume `db` |
-| `prepare-db` | once per start | creates the app database role, runs migrations, enforces row-level security |
-| `westara` | daemon | the web app on port 3003; ready when `GET /api/health/ready` returns 200 |
-| `cron` | daemon | price updates, alerts and clean-ups; Westara keeps working if it restarts |
+The on-demand `check-health` action additionally inspects `/api/health/ready` for environment, database connectivity, migrations, and row-level-security role verification.
 
-Volumes: `main` holds `store.json` (generated secrets and service settings); `db` holds the PostgreSQL data.
+---
 
-The scheduler calls public price services on the internet. Nothing else leaves your server unless you connect a bank or broker yourself, or set up email delivery. There is no telemetry.
+## Backups and Restore
 
-## Build from source
+Backups capture a consistent logical PostgreSQL dump together with the `main` volume containing `store.json` and all encryption keys.
 
-### Requirements
+- **Backup:** uses StartOS `Backups.withPgDump` against the `db` volume plus a full copy of volume `main`.
+- **Restore:** restores volume `main` first, verifies that all six secrets are present in `store.json`, recreates PostgreSQL with UTF-8 / `C.UTF-8`, and replays the dump.
+- **Security note:** because backups contain both the database dump and the encryption keys, protect your StartOS backup password accordingly. See the [Security Policy](https://github.com/westara/westara-startos/blob/main/SECURITY.md) for details.
 
-- Linux or macOS on any CPU that can run an amd64 build (`x86_64`, or ARM with emulation)
-- [start-cli](https://docs.start9.com) 3.x
-- Node.js 22 or newer with npm
-- `make`, `jq`, `squashfs-tools`
-- Docker with Buildx, able to build `linux/amd64` images
-- `git`, `pnpm` 10 (via Corepack) for the Westara source export
-- About 6 GB of free memory for the app build
+---
 
-No special build server is needed. Any local Docker Buildx builder works.
+## Limitations and Differences
 
-### 1. Get the Westara source
+Running Westara on StartOS differs from Westara Cloud in architecture support, account provisioning, and outbound email.
 
-Clone [westara/westara](https://github.com/westara/westara) at the release tag you want to package, for example `v1.1.24`:
+- **Architecture:** x86_64 only. ARM (aarch64) is not currently built or supported.
+- **Distribution:** sideload `.s9pk` from GitHub Releases (technical setup).
+- **Accounts:** accounts are created exclusively by the server administrator through StartOS Actions; self-service registration and outbound email delivery are disabled in sovereign mode.
+- **Sign-in:** email and password only (with optional TOTP two-factor authentication). OAuth providers are not available on self-hosted installs.
+- **Primary URL:** Westara binds authentication callbacks to one Primary URL at a time; signing in through a different address can fail until Primary URL is updated.
+- **Re-enabling accounts:** re-enabling a previously disabled account restores password sign-in, but does not restore revoked MCP connector grants; connectors must be reconnected manually.
+- **Downgrades:** downgrading to an earlier package version is blocked; rolling back requires restoring a pre-upgrade StartOS backup onto the previous package version.
 
-```bash
-git clone --branch v1.1.24 --depth 1 https://github.com/westara/westara.git
-cd westara
-corepack enable
-pnpm install --frozen-lockfile
+---
+
+## Quick Reference for AI Consumers
+
+```yaml
+package_id: westara
+image: westara
+architectures: [x86_64]
+subcontainers: [postgres-sub, prepare-db-sub, westara-sub, cron-sub]
+volumes:
+  db: /var/lib/postgresql
+  main: store.json
+file_models:
+  - store.json
+startos_managed_env_vars:
+  - DATABASE_URL
+  - DATABASE_URL_UNPOOLED
+  - NEXTAUTH_URL
+  - AUTH_URL
+  - NEXTAUTH_SECRET
+  - AUTH_SECRET
+  - CRON_SECRET
+  - INTEGRATION_SECRETS_KEY
+  - BOOK_SECRETS_KEY
+  - INTERNAL_CRON_ENABLED
+dependencies: none
+interfaces:
+  ui: { type: ui, port: 3003 }
+actions:
+  - set-primary-url
+  - create-admin-account
+  - add-household-member
+  - list-accounts
+  - reset-account-password
+  - disable-account
+  - check-health
+tasks:
+  - { action: set-primary-url, severity: important }
+health_checks:
+  - postgres
+  - westara
+  - cron
 ```
-
-If you work from the development repository, make a public export first and build from that folder:
-
-```bash
-pnpm oss:export --out ../westara-export
-```
-
-The export must report a clean leak scan.
-
-### 2. Build the Westara image
-
-From the Westara source (or export) folder:
-
-```bash
-docker buildx build --platform linux/amd64 --provenance=false \
-  -f packaging/start9/Dockerfile \
-  --build-arg WESTARA_GIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)" \
-  --output type=oci,dest=/path/to/westara-startos/westara.oci.tar .
-```
-
-**Version shown in the app.** The app shows its product version (About page, `/api/health`). The version is resolved in this order:
-
-1. the build argument `WESTARA_VERSION` (for example `--build-arg WESTARA_VERSION=1.1.24`), if set;
-2. git tags, in a git checkout;
-3. `scripts/release-version.stamp`, written by `pnpm oss:export` into an export, which has no git tags;
-4. otherwise the fallback `1.1.0`.
-
-A public release checkout or a fresh export therefore shows the right version without extra flags. Pass `WESTARA_VERSION` only to override it.
-
-If the output step fails while transferring the image, export an OCI folder instead (`--output type=oci,tar=false,dest=/path/to/oci`) and pack it: `tar -cf westara.oci.tar -C /path/to/oci oci-layout index.json blobs`.
-
-### 3. Get the PostgreSQL image
-
-The database image is pinned by digest. With Docker Buildx:
-
-```bash
-docker buildx build --platform linux/amd64 --provenance=false \
-  --output type=oci,dest=postgres.oci.tar \
-  - <<'EOF'
-FROM docker.io/library/postgres@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae
-EOF
-```
-
-Or with skopeo:
-
-```bash
-skopeo copy --override-os linux --override-arch amd64 \
-  docker://docker.io/library/postgres@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae \
-  oci-archive:postgres.oci.tar:postgres:16.16-alpine3.25
-```
-
-### 4. Pack the .s9pk
-
-In this repository:
-
-```bash
-npm ci
-npx tsc --noEmit
-make x86          # writes westara_x86_64.s9pk
-start-cli s9pk inspect westara_x86_64.s9pk manifest
-sha256sum westara_x86_64.s9pk
-```
-
-Image archives, build output and `.s9pk` files are not committed.
-
-## Versioning
-
-Package versions have the form **`X.Y.Z:N`**:
-
-- `X.Y.Z` is the Westara release in the package. It equals the upstream tag `vX.Y.Z` of [westara/westara](https://github.com/westara/westara).
-- `N` is the wrapper revision. It starts at `0` for each Westara release and goes up when only this package changes (StartOS actions, settings, documentation) without a new Westara release.
-
-Example: `1.1.24:0` is the first package of Westara `v1.1.24`; `1.1.24:1` would be a packaging-only update of the same release.
-
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
-
-## Security
-
-See [SECURITY.md](SECURITY.md) for the security model and how to report a vulnerability. Please do not open public issues for security problems.
-
-## Licence
-
-[AGPL-3.0-only](LICENSE), the same licence as [westara/westara](https://github.com/westara/westara).
-
-## Support
-
-- Questions and bug reports about the StartOS package: [issues](https://github.com/westara/westara-startos/issues)
-- Questions and bug reports about the Westara app: [westara/westara issues](https://github.com/westara/westara/issues)
-- Email: [support@westara.io](mailto:support@westara.io)
-- Website: [westara.io](https://westara.io)
-
-When you report a problem, include the StartOS version, the package version and the service logs. Never include passwords, backups or data exports.
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).

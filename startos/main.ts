@@ -67,22 +67,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     CRON_SECRET: secrets.cronSecret,
     INTEGRATION_SECRETS_KEY: secrets.integrationSecretsKey,
     BOOK_SECRETS_KEY: secrets.bookSecretsKey,
-    REGISTRATION_ENABLED:
-      store?.registrationEnabled === true ? 'true' : 'false',
     INTERNAL_CRON_ENABLED: 'true',
-  }
-
-  if (store?.sovereignSetupToken?.trim()) {
-    appEnv.SOVEREIGN_SETUP_TOKEN = store.sovereignSetupToken.trim()
-  }
-  if (store?.resendApiKey?.trim()) {
-    appEnv.RESEND_API_KEY = store.resendApiKey.trim()
-  }
-  if (store?.emailFrom?.trim()) {
-    appEnv.EMAIL_FROM = store.emailFrom.trim()
-  }
-  if (store?.emailReplyTo?.trim()) {
-    appEnv.EMAIL_REPLY_TO = store.emailReplyTo.trim()
   }
 
   return sdk.Daemons.of(effects)
@@ -141,24 +126,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('westara', {
       subcontainer: appSub,
       exec: {
-        command: ['node', 'apps/westara/server.js'],
+        command: ['./entrypoint.sh'],
         env: appEnv,
       },
       ready: {
         display: i18n('Web Interface'),
-        gracePeriod: 120_000,
-        fn: (signal) =>
-          sdk.healthCheck.checkWebUrl(
-            effects,
-            `http://127.0.0.1:${uiPort}/api/health/ready`,
-            {
-              timeout: 5000,
-              accept: (res) => res.status === 200,
-              signal,
-              successMessage: i18n('Westara is ready'),
-              errorMessage: i18n('Westara is not ready'),
-            },
-          ),
+        fn: async () =>
+          sdk.healthCheck.checkPortListening(effects, uiPort, {
+            successMessage: i18n('Westara is ready'),
+            errorMessage: i18n('Westara is not ready'),
+          }),
       },
       requires: ['postgres', 'prepare-db'],
     })
@@ -167,9 +144,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
       exec: {
         command: ['node', 'scripts/run-internal-cron.mjs'],
         env: {
-          CRON_SECRET: secrets.cronSecret,
           INTERNAL_CRON_ENABLED: 'true',
-          TZ: 'Europe/Berlin',
+          CRON_SECRET: secrets.cronSecret,
+          WESTARA_INTERNAL_URL: `http://127.0.0.1:${uiPort}`,
         },
       },
       ready: {
