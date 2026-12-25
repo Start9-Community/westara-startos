@@ -15,7 +15,6 @@ This document maps every item of Start9's Pre-Publish Checklist and Community Re
 | Upstream Public CI | `https://github.com/westara/westara/actions/runs/51792315429` (green) |
 | Package CI (check: tsc, SDK lint, prettier, bundle) | `https://github.com/westara/westara-startos/actions/runs/51806647749` (green) |
 | Package CI (pack, tag v1.1.27_0) | `https://github.com/westara/westara-startos/actions/runs/51806684678` |
-| Wrapper CI | `<PENDING: link to green Actions run after push to westara/westara-startos>` |
 | StartOS SDK | `@start9labs/start-sdk@5.0.1` (current npm release) |
 | Security Contact | GitHub Private Vulnerability Reporting (enabled) and `support@westara.io` (`SECURITY.md`) |
 
