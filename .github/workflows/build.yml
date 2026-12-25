@@ -39,19 +39,10 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: docker/setup-buildx-action@v3
-      - name: Install start-cli
+      - name: Install start-cli (pinned 3.0.0)
         run: |
-          START_CLI_URL="$(curl -fsSL https://api.github.com/repos/Start9Labs/start-os/releases/latest | jq -r '.assets[] | select(.name | test("start-cli.*x86_64.*\\.tar\\.gz$|start-cli-x86_64-linux$")) | .browser_download_url' | head -n1)"
-          if [ -z "$START_CLI_URL" ]; then
-            echo "Could not resolve start-cli release asset URL" >&2
-            exit 1
-          fi
-          curl -fsSL "$START_CLI_URL" -o /tmp/start-cli-dl
-          if file /tmp/start-cli-dl | grep -qi gzip; then
-            tar -xzf /tmp/start-cli-dl -C /usr/local/bin
-          else
-            install -m 0755 /tmp/start-cli-dl /usr/local/bin/start-cli
-          fi
+          curl -fsSL -o /tmp/start-cli.deb https://github.com/Start9Labs/start-os/releases/download/start-cli%2Fv3.0.0/start-cli_3.0.0_amd64.deb
+          sudo apt-get install -y /tmp/start-cli.deb
           start-cli --version
       - run: npm ci
       - name: Build images and pack x86_64 .s9pk
