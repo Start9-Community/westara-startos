@@ -30,9 +30,9 @@ This document maps every item of Start9's Pre-Publish Checklist and Community Re
 | 7 | **Self-contained clean-clone build & digest-pinned DB** | PASS | `Makefile` + `scripts/build-images.sh` build `westara.oci.tar` from upstream source and `postgres.oci.tar` from digest-pinned `postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93`. `AGENTS.md` and `UPDATING.md` document the workflow. |
 | 8 | **Localization (i18n)** | PASS | Complete `en_US` and `de_DE` translations in `startos/manifest/i18n.ts`, `startos/i18n/dictionaries/`, and `startos/versions/current.ts`. |
 | 9 | **`SECURITY.md` contact** | PASS | Names GitHub Private Vulnerability Reporting (enabled on `westara/westara-startos` and `westara/westara`) and `support@westara.io`. |
-| 10 | **End-to-end StartOS testing (including teardown & restore)** | PASS | Tested on `locatum21` (StartOS 0.4.3, x86_64) on 2026-12-25 (Europe/Berlin). Details below. |
+| 10 | **End-to-end StartOS testing (including teardown & restore)** | PASS | Tested on our own Start9 server (StartOS 0.4.3, x86_64) on 2026-12-25 (Europe/Berlin). Details below. |
 
-## End-to-End Test Log (2026-12-25, locatum21, StartOS 0.4.3)
+## End-to-End Test Log (2026-12-25, own Start9 server, StartOS 0.4.3)
 
 1. **Upgrade install (`1.1.24:0` → `1.1.27:0`), 15:24–15:27 CET:** Sideloaded over `1.1.24:0` after verified `pg_dump` and StartOS backup. All 3 daemons (`postgres`, `westara`, `cron`) green; `check-health` OK (HTTP 200; env, db, migrations, RLS role OK); `/login` 200 with in-app version `1.1.27`; `/sign-up`, `/setup`, `/invite` return 404. Legacy `store.json` keys dropped; existing account and DB rows intact.
 2. **New admin actions, 15:27–15:28 CET:**
