@@ -9,7 +9,7 @@
 > upstream documentation is accurate and fully applicable — see the
 > Documentation section of `instructions.md` for links.
 
-Westara is an open-source, self-hosted household finance and net-worth application licensed under AGPL-3.0-only ([upstream repository](https://github.com/westara/westara)). This StartOS package runs Westara in sovereign mode with a bundled local PostgreSQL database and an internal background scheduler.
+Westara keeps a household's budget, investments and net worth in one place. The package runs [upstream](https://github.com/westara/westara) in its self-hosted ("sovereign") mode beside a private PostgreSQL database and Westara's own job scheduler.
 
 ---
 
@@ -32,125 +32,100 @@ Westara is an open-source, self-hosted household finance and net-worth applicati
 
 ## Image and Container Runtime
 
-This package bundles two OCI images built for x86_64: the Westara application image built from upstream source in sovereign mode, and a digest-pinned Alpine PostgreSQL image. Four subcontainers run inside the service: one for PostgreSQL, one oneshot for database preparation and migrations, one for the Next.js web application, and one for the internal scheduler.
+The package builds the Westara image from unmodified upstream source with upstream's own Dockerfile, and uses the official PostgreSQL image. Both run on x86_64 and aarch64.
 
-| Subcontainer | Image ID | Role | Network |
-| --- | --- | --- | --- |
-| `postgres-sub` | `postgres` | Local PostgreSQL database | Listens on `127.0.0.1:5432` only |
-| `prepare-db-sub` | `main` | Oneshot running `node scripts/prepare-self-host-db.mjs` | Connects to local PostgreSQL |
-| `westara-sub` | `main` | Web application (`./entrypoint.sh`) | Listens on port `3003` |
-| `cron-sub` | `main` | Internal scheduler (`node scripts/run-internal-cron.mjs`) | Calls `http://127.0.0.1:3003` |
+| Subcontainer     | Image      | Purpose                                                                      |
+| ---------------- | ---------- | ---------------------------------------------------------------------------- |
+| `postgres-sub`   | `postgres` | Database, with the image's own entrypoint                                    |
+| `prepare-db-sub` | `main`     | On every start: creates the app's database role and runs upstream migrations |
+| `westara-sub`    | `main`     | Web application                                                              |
+| `cron-sub`       | `main`     | Scheduler that calls the web application's background jobs                   |
 
-StartOS injects the runtime environment variables (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEXTAUTH_URL`, `AUTH_URL`, `NEXTAUTH_SECRET`, `AUTH_SECRET`, `CRON_SECRET`, `INTEGRATION_SECRETS_KEY`, `BOOK_SECRETS_KEY`, `INTERNAL_CRON_ENABLED`) from generated secrets and the configured Primary URL. PostgreSQL uses two roles: an owner role (`westara_owner`) for migrations and admin CLI actions, and a row-level-security application role (`captain_app`) for runtime queries.
-
----
+Account actions run upstream's command-line scripts in a temporary subcontainer of the `main` image.
 
 ## Volume and Data Layout
 
-Persistent state is split across two package-owned StartOS volumes so database storage and service secrets stay cleanly separated.
+Two volumes hold everything that persists.
 
-| Volume | Mountpoint | Subcontainer | Contents |
-| --- | --- | --- | --- |
-| `db` | `/var/lib/postgresql` | `postgres-sub` | PostgreSQL data directory (`/var/lib/postgresql/data`, UTF-8, `C.UTF-8` locale) |
-| `main` | Package file helper root | StartOS host | `store.json` containing the Primary URL and generated service secrets |
+| Volume | Mounted at                             | Contents                                            |
+| ------ | -------------------------------------- | --------------------------------------------------- |
+| `db`   | `/var/lib/postgresql` (`postgres-sub`) | PostgreSQL data directory, in `data/`               |
+| `main` | not mounted                            | `store.json`: generated secrets and the Primary URL |
 
----
+The web application keeps no files of its own.
 
 ## File Models
 
-The package manages a single JSON file model on volume `main` that holds the Primary URL and the six generated secrets.
+The package owns one file, `store.json` on the `main` volume. Westara itself is configured only through environment variables, which are rebuilt from this file on every start.
 
-- `store.json` (volume `main`): stores `primaryUrl`, `postgresOwnerPassword`, `captainAppPassword`, `nextauthSecret`, `cronSecret`, `integrationSecretsKey`, and `bookSecretsKey`.
+| Key                                           | Set by                     | Purpose                                                                                                                                                   |
+| --------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgresOwnerPassword`, `captainAppPassword` | Install                    | The database owner, and the restricted role the app uses                                                                                                  |
+| `nextauthSecret`                              | Install                    | Signs sessions                                                                                                                                            |
+| `cronSecret`                                  | Install                    | Lets the scheduler call the web application                                                                                                               |
+| `integrationSecretsKey`, `bookSecretsKey`     | Install                    | Encrypt stored API keys and watched wallets, and IBANs, payees and notes on accounts and bookings. Amounts, names and budget plans are stored unencrypted |
+| `primaryUrl`                                  | **Set Primary URL** action | The address given to Westara as its own                                                                                                                   |
 
-All six secrets are generated once on fresh install during `initializeService`. On update or restore, the package verifies that all six keys exist and refuses to start if any are missing, rather than regenerating encryption keys that would render encrypted household fields unreadable.
-
----
+The secrets are generated once and never replaced. If one is missing, the service refuses to start and names it, because a new key could not read the encrypted data; restore a backup. A hand edit survives and takes effect at the next start.
 
 ## Dependencies
 
-None. Westara bundles its own local PostgreSQL instance and requires no other StartOS services.
-
----
+None.
 
 ## Network Access and Interfaces
 
-Westara exposes a single HTTP web interface through StartOS MultiHost and keeps PostgreSQL bound strictly to loopback.
+One interface serves everything. PostgreSQL listens only on `127.0.0.1` inside the service.
 
-| Interface ID | Type | Internal Port | Protocol | Notes |
-| --- | --- | --- | --- | --- |
-| `ui` | UI | `3003` | HTTP (TLS terminated by StartOS) | Exported via `ui-multi`; preferred launcher address follows `primaryUrl` |
+| Interface | Type | Port | Protocol | Purpose                   |
+| --------- | ---- | ---- | -------- | ------------------------- |
+| `ui`      | `ui` | 3003 | HTTP     | Westara's web application |
 
-PostgreSQL listens only on `127.0.0.1:5432` inside the service network namespace and is never exposed outside the service. Outbound network traffic is limited to public market-price lookups performed by the scheduler and any bank or broker connection you configure inside Westara.
-
----
+Westara accepts sign-in at every `https://` address of the interface, whichever is the Primary URL. While the Primary URL is `https://`, session cookies are marked secure, so a browser on a plain `http://` address (a `.onion` one, for example) drops them and lands back on the login page. Until a Primary URL is chosen, or while the chosen one is unavailable, the package uses the server's preferred address. **Open UI** opens the same address.
 
 ## Installation and First-Run Flow
 
-Installing Westara initializes the six secrets in `store.json`, starts PostgreSQL, runs database preparation and migrations, and starts the web application and scheduler. No default user account is created automatically.
-
-After the service starts and all health checks turn green, the administrator runs **Set Primary URL** to bind the LAN, Tor, or VPN address used for authentication callbacks, and then runs **Create Admin Account** to provision the first household owner. Additional household members are added by the administrator through **Add Household Member**.
-
----
+Install generates the secrets and leaves Westara with no accounts and no sign-up page, so nobody can claim it before the user does. Two tasks lead through setup. **Create Admin Account** needs the service running, so the service must be started first.
 
 ## Actions
 
-Every administrative operation runs against the local PostgreSQL database using the owner role or updates `store.json`. Generated passwords are displayed once in the StartOS action result and never stored or logged; typed passwords are never echoed or logged.
+Accounts exist only in the database, so every account action needs the service running. None of them restarts it.
 
-| Action ID | When to run | Cost / Side effects | Repeatable |
-| --- | --- | --- | --- |
-| `set-primary-url` | After install or whenever the access URL changes | Updates `store.json` and restarts Westara | Yes |
-| `create-admin-account` | To create the first household owner or an additional independent household admin | Inserts user, household, and membership rows; refuses duplicate emails | Safe on retry (duplicate email fails cleanly) |
-| `add-household-member` | To add a login (member, admin, or viewer) to an existing household | Inserts user and membership rows (max 6 people per household) | Yes (existing member is a no-op; password unchanged) |
-| `list-accounts` | To inspect existing account emails and 2FA status | Read-only query | Yes |
-| `reset-account-password` | When a user forgets their password or loses their 2FA device | Updates password hash, revokes all active sessions, optionally clears 2FA | Yes |
-| `disable-account` | To suspend or re-enable a login without deleting household data | Prefixes or strips the stored password hash, revokes sessions and MCP grants; blocks disabling the last enabled owner/admin | Yes (same state is a no-op) |
-| `check-health` | To verify app readiness on demand | Read-only HTTP request to `/api/health/ready` inside the service | Yes |
-
----
+- **Set Primary URL** — run to change the address in links Westara creates (TradingView webhooks), or to sign in at an `http://` address. Writes `primaryUrl` to `store.json` and restarts Westara.
+- **Create Admin Account** — run for the first login, or for a second, separate household. Creates the user and a household they own, and returns the generated password once. Refuses an email that already exists, so a repeat changes nothing.
+- **Add Household Member** — run to give another person access to an existing household. Returns the generated password once. A repeat for an existing member changes nothing; an email that belongs to another household is refused.
+- **List Accounts** — read-only.
+- **Reset Account Password** — run for a forgotten password or a lost authenticator. Replaces the password, ends every session of that account, and optionally removes two-factor authentication. Each run generates another password. A disabled account stays disabled.
+- **Disable or Enable Account** — disabling ends every session and keeps all data; enabling brings back the last password. Repeating either is harmless. The last account able to manage a household cannot be disabled.
 
 ## Tasks
 
-The package registers one important StartOS task so administrators select the authentication URL before signing in.
+Neither task keeps the service from starting.
 
-- `set-primary-url` (severity: `important`): prompts the administrator to choose the address Westara uses for sign-in links and callbacks.
-
----
+| Task                     | Severity    | Raised                                                               | Cleared by                                                              |
+| ------------------------ | ----------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Set Primary URL**      | `optional`  | While no address is chosen, or the chosen one is no longer available | Choosing an available address, or that address coming back              |
+| **Create Admin Account** | `important` | Once, on a fresh install                                             | Running the action. It does not return, and a restore does not raise it |
 
 ## Health Checks
 
-Three daemon health checks monitor database readiness, web interface availability, and the background scheduler.
+Each check covers one daemon, and each daemon waits for the one before it.
 
-| Check ID | Display Name | Mechanism |
-| --- | --- | --- |
-| `postgres` | Database | `pg_isready -h 127.0.0.1 -U westara_owner -d westara` |
-| `westara` | Web Interface | TCP port check on port `3003` |
-| `cron` | Scheduler | Reports running once `westara` is up and `cron-sub` starts |
-
-The on-demand `check-health` action additionally inspects `/api/health/ready` for environment, database connectivity, migrations, and row-level-security role verification.
-
----
+| Check      | Probe                                          | Meaning of a failure                                                                                                                                          |
+| ---------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres` | `pg_isready`                                   | The database is not up; see the PostgreSQL lines in the service log                                                                                           |
+| `westara`  | Upstream's readiness page, `/api/health/ready` | Settings, database connection, migrations or database role are wrong. It has a 60-second grace period. If it never starts, look for `[prepare-db]` in the log |
+| `cron`     | The scheduler process is running               | Prices and alerts go stale while the rest works; see the `[cron]` lines, which name each job and whether it failed                                            |
 
 ## Backups and Restore
 
-Backups capture a consistent logical PostgreSQL dump together with the `main` volume containing `store.json` and all encryption keys.
-
-- **Backup:** uses StartOS `Backups.withPgDump` against the `db` volume plus a full copy of volume `main`.
-- **Restore:** restores volume `main` first, verifies that all six secrets are present in `store.json`, recreates PostgreSQL with UTF-8 / `C.UTF-8`, and replays the dump.
-- **Security note:** because backups contain both the database dump and the encryption keys, protect your StartOS backup password accordingly. See the [Security Policy](https://github.com/westara/westara-startos/blob/main/SECURITY.md) for details.
-
----
+The database is dumped with `pg_dump` and replayed into a new cluster on restore; the files on the `db` volume are not copied. The `main` volume is copied whole. The backup therefore holds both the data and the keys that decrypt it. The app's database role is recreated on the first start after a restore. Nothing is excluded, and prices refresh on their own.
 
 ## Limitations and Differences
 
-Running Westara on StartOS differs from Westara Cloud in architecture support, account provisioning, and outbound email.
-
-- **Architecture:** x86_64 only. ARM (aarch64) is not currently built or supported.
-- **Distribution:** sideload `.s9pk` from GitHub Releases (technical setup).
-- **Accounts:** accounts are created exclusively by the server administrator through StartOS Actions; self-service registration and outbound email delivery are disabled in sovereign mode.
-- **Sign-in:** email and password only (with optional TOTP two-factor authentication). OAuth providers are not available on self-hosted installs.
-- **Primary URL:** Westara binds authentication callbacks to one Primary URL at a time; signing in through a different address can fail until Primary URL is updated.
-- **Re-enabling accounts:** re-enabling a previously disabled account restores password sign-in, but does not restore revoked MCP connector grants; connectors must be reconnected manually.
-- **Downgrades:** downgrading to an earlier package version is blocked; rolling back requires restoring a pre-upgrade StartOS backup onto the previous package version.
+1. Password sign-in only: no Google or Apple sign-in, no magic links. This is upstream's self-hosted behavior.
+2. The eToro, Interactive Brokers and WealthAPI connections and the MCP connector are switched on upstream by environment variables the package does not set.
+3. The Bitcoin explorers are upstream's public defaults. A user can enter another one per wallet, but Westara refuses private addresses there, and the package does not set upstream's server-wide variable that would allow one.
+4. Daily jobs run on Berlin time, upstream's default.
 
 ---
 
@@ -158,17 +133,18 @@ Running Westara on StartOS differs from Westara Cloud in architecture support, a
 
 ```yaml
 package_id: westara
-image: westara
-architectures: [x86_64]
+image: built from the westara/ submodule
+architectures: [x86_64, aarch64]
 subcontainers: [postgres-sub, prepare-db-sub, westara-sub, cron-sub]
 volumes:
   db: /var/lib/postgresql
-  main: store.json
+  main: not mounted
 file_models:
   - store.json
 startos_managed_env_vars:
   - DATABASE_URL
   - DATABASE_URL_UNPOOLED
+  - HOSTNAME
   - NEXTAUTH_URL
   - AUTH_URL
   - NEXTAUTH_SECRET
@@ -187,9 +163,9 @@ actions:
   - list-accounts
   - reset-account-password
   - disable-account
-  - check-health
 tasks:
-  - { action: set-primary-url, severity: important }
+  - { action: set-primary-url, severity: optional }
+  - { action: create-admin-account, severity: important }
 health_checks:
   - postgres
   - westara

@@ -13,9 +13,9 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
     (await primaryUrl.bestUsable(effects).const()) ?? undefined
 
   const ui = sdk.createInterface(effects, {
-    name: i18n('Web UI'),
+    name: i18n('Web Interface'),
     id: 'ui',
-    description: i18n('The Westara web interface'),
+    description: i18n('Sign in to Westara'),
     type: 'ui',
     masked: false,
     schemeOverride: null,

@@ -3,8 +3,6 @@ import { sdk } from '../sdk'
 
 const shape = z.looseObject({
   primaryUrl: z.string().optional().catch(undefined),
-  // Generated once on install, never shown, never regenerated.
-  // Losing BOOK_SECRETS_KEY or INTEGRATION_SECRETS_KEY makes encrypted fields unreadable.
   postgresOwnerPassword: z.string().optional().catch(undefined),
   captainAppPassword: z.string().optional().catch(undefined),
   nextauthSecret: z.string().optional().catch(undefined),
@@ -41,7 +39,7 @@ export function requireSecrets(
   const missing = requiredKeys.filter((k) => !store?.[k])
   if (missing.length > 0) {
     throw new Error(
-      `Missing required Westara secrets in store.json (${missing.join(', ')}). Refusing to regenerate secrets because a new BOOK_SECRETS_KEY or INTEGRATION_SECRETS_KEY would make encrypted household fields unreadable. Restore volume 'main' from backup.`,
+      `Missing from store.json: ${missing.join(', ')}. New keys could not read the encrypted data, so none were generated. Restore Westara from a backup.`,
     )
   }
   return {

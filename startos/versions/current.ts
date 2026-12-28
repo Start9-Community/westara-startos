@@ -1,38 +1,21 @@
-import { VersionInfo, IMPOSSIBLE } from '@start9labs/start-sdk'
-import { storeJson } from '../fileModels/store.json'
-
-const DROPPED_STORE_KEYS = [
-  'registrationEnabled',
-  'sovereignSetupToken',
-  'resendApiKey',
-  'emailFrom',
-  'emailReplyTo',
-] as const
+import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.1.27:0',
+  version: '1.1.27:1',
   releaseNotes: {
     en_US:
-      'Westara v1.1.27. Self-hosted installs are now admin-created only: public sign-up (/sign-up, /setup) and email invites are removed, sign-in uses email and password only, and outbound Resend email is disabled. StartOS Actions: removed Registration & Setup and Email Delivery (Resend); added Add Household Member and Disable / Re-enable Account. Upgrading from earlier versions automatically removes legacy registration and Resend keys from store.json while keeping all secrets and household data intact.',
+      'First release on the Start9 Community Registry. Westara also runs on ARM servers. Account actions let you pick the account from a list and always generate the password, which you can change in Westara. List Accounts shows disabled accounts. The Check Health action is gone: the Web Interface health check covers it.',
+    es_ES:
+      'Primera versión en el registro comunitario de Start9. Westara también funciona en servidores ARM. Las acciones de cuentas permiten elegir la cuenta de una lista y siempre generan la contraseña, que puede cambiar en Westara. Listar cuentas muestra las cuentas deshabilitadas. La acción Comprobar estado desaparece: la comprobación de la interfaz web la sustituye.',
     de_DE:
-      'Westara v1.1.27. Selbst gehostete Installationen nutzen jetzt ausschließlich vom Admin erstellte Konten: öffentliche Registrierung (/sign-up, /setup) und E-Mail-Einladungen sind entfernt, die Anmeldung erfolgt per E-Mail und Passwort, und der ausgehende Resend-E-Mail-Versand ist deaktiviert. StartOS-Aktionen: „Registrierung & Einrichtung“ sowie „E-Mail-Versand (Resend)“ wurden entfernt; „Haushaltsmitglied hinzufügen“ und „Konto deaktivieren / aktivieren“ wurden hinzugefügt. Beim Update von früheren Versionen werden alte Registrierungs- und Resend-Schlüssel automatisch aus store.json entfernt, während alle Geheimnisse und Haushaltsdaten erhalten bleiben.',
+      'Erste Version in der Start9 Community Registry. Westara läuft auch auf ARM-Servern. Bei Kontoaktionen wählen Sie das Konto aus einer Liste, und das Passwort wird immer erzeugt; Sie können es in Westara ändern. „Konten auflisten“ zeigt deaktivierte Konten. Die Aktion „Gesundheitsprüfung“ entfällt: Die Prüfung der Weboberfläche deckt sie ab.',
+    pl_PL:
+      'Pierwsze wydanie w rejestrze społecznościowym Start9. Westara działa także na serwerach ARM. Akcje kont pozwalają wybrać konto z listy i zawsze generują hasło, które można zmienić w Westarze. Lista kont pokazuje wyłączone konta. Akcja sprawdzania stanu została usunięta: zastępuje ją kontrola interfejsu webowego.',
+    fr_FR:
+      "Première version sur le registre communautaire Start9. Westara fonctionne aussi sur les serveurs ARM. Les actions de compte permettent de choisir le compte dans une liste et génèrent toujours le mot de passe, modifiable dans Westara. Lister les comptes affiche les comptes désactivés. L'action de vérification de l'état disparaît : le contrôle de l'interface web la remplace.",
   },
   migrations: {
-    up: async ({ effects }) => {
-      const existing = await storeJson.read().once()
-      if (!existing) return
-      const cleaned: Record<string, unknown> = { ...existing }
-      let changed = false
-      for (const key of DROPPED_STORE_KEYS) {
-        if (key in cleaned) {
-          delete cleaned[key]
-          changed = true
-        }
-      }
-      if (changed) {
-        await storeJson.write(effects, cleaned)
-      }
-    },
+    up: async ({ effects }) => {},
     down: IMPOSSIBLE,
   },
 })

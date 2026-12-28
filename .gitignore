@@ -1,6 +1,8 @@
-node_modules/
-javascript/
 *.s9pk
-*.oci.tar
-SHA256SUMS
+startos/*.js
+node_modules/
 .DS_Store
+.vscode/
+docker-images
+javascript
+ncc-cache
