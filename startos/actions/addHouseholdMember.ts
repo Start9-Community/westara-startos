@@ -1,6 +1,10 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { runAccountScript } from '../utils'
+import {
+  accountCredentials,
+  runAccountScript,
+  saveGeneratedPasswordMessage,
+} from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -57,11 +61,10 @@ export const addHouseholdMember = sdk.Action.withInput(
   }),
   async () => {},
   async ({ effects, input }) => {
-    const { status, email, password } = await runAccountScript<{
-      status: 'created' | 'already_member'
-      email: string
-      password?: string
-    }>(effects, 'add-household-member', [
+    const result = await runAccountScript<
+      | { status: 'created'; email: string; password: string }
+      | { status: 'already_member' }
+    >(effects, 'add-household-member', [
       '--email',
       input.email,
       '--generate',
@@ -71,7 +74,7 @@ export const addHouseholdMember = sdk.Action.withInput(
       ...(input.household ? ['--household', input.household] : []),
     ])
 
-    if (status === 'already_member' || !password) {
+    if (result.status === 'already_member') {
       return {
         version: '1',
         title: i18n('Already a Household Member'),
@@ -85,34 +88,8 @@ export const addHouseholdMember = sdk.Action.withInput(
     return {
       version: '1',
       title: i18n('Household Member Added'),
-      message: i18n(
-        'Save this password now, it is not shown again. You can change it in Westara after signing in.',
-      ),
-      result: {
-        type: 'group',
-        value: [
-          {
-            type: 'single',
-            name: i18n('Email'),
-            description: null,
-            value: email,
-            masked: false,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-          {
-            type: 'single',
-            name: i18n('Password'),
-            description: null,
-            value: password,
-            masked: true,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-        ],
-      },
+      message: saveGeneratedPasswordMessage(),
+      result: accountCredentials(result.email, result.password),
     }
   },
 )

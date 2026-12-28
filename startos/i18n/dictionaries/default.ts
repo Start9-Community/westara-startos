@@ -9,7 +9,7 @@ const dict = {
   'Westara is ready': 4,
   'Westara is not ready': 5,
   'Background Updates': 6,
-  'Prices and alerts are updating': 7,
+  'The scheduler is running': 7,
   // interfaces.ts
   'Web Interface': 8,
   'Sign in to Westara': 9,
@@ -18,7 +18,7 @@ const dict = {
   'Choose the address Westara uses in the links it creates. Westara restarts to apply the change.': 11,
   URL: 12,
   'Choose the address Westara uses in the links it creates.': 13,
-  // init/taskCreateAdmin.ts
+  // init/initializeService.ts
   'Westara has no accounts until you create one.': 14,
   // actions/createAdminAccount.ts
   'Create Admin Account': 15,
@@ -69,13 +69,15 @@ const dict = {
   'Disable or Enable Account': 56,
   'Stop an account from signing in without deleting its data, or let it sign in again': 57,
   Change: 58,
-  'Disabling signs the account out everywhere. The last account that can manage a household cannot be disabled.': 59,
+  'Disabling signs the account out everywhere. Keep at least one owner or admin enabled in each household.': 59,
   Disable: 60,
   Enable: 61,
   'Account Disabled': 62,
   'Account Enabled': 63,
   'The account can no longer sign in. Its data is kept.': 64,
   'The account can sign in with its current password.': 65,
+  'Westara could not complete the account action.': 66,
+  'Westara did not return a generated password. Use Reset Account Password to set one.': 67,
 } as const
 
 /**

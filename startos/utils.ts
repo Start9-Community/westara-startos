@@ -1,5 +1,6 @@
 import { T } from '@start9labs/start-sdk'
 import { requireSecrets, storeJson } from './fileModels/store.json'
+import { i18n } from './i18n'
 import { sdk } from './sdk'
 
 export const uiPort = 3003
@@ -37,11 +38,20 @@ export async function runAccountScript<Result>(
         timeout: 60_000,
       }),
   )
-  const output = String(stdout).trim()
-  if (exitCode !== 0) {
-    throw new Error(output ? JSON.parse(output).error : String(stderr).trim())
+  let output
+  try {
+    output = JSON.parse(String(stdout))
+  } catch {
+    output = null
   }
-  return JSON.parse(output)
+  if (exitCode === 0 && output && output.ok !== false) return output
+
+  const error = output?.error
+  throw new Error(
+    (typeof error === 'string' && error) ||
+      String(stderr).trim() ||
+      i18n('Westara could not complete the account action.'),
+  )
 }
 
 type Account = {
@@ -62,3 +72,58 @@ export const getAccounts = async (effects: T.Effects) =>
 
 export const accountLabel = ({ name, email }: Account) =>
   name ? `${name} (${email})` : email
+
+export const selectAccount = () =>
+  sdk.Value.dynamicSelect(async ({ effects }) => ({
+    name: i18n('Account'),
+    default: null,
+    values: Object.fromEntries(
+      (await getAccounts(effects)).map((account) => [
+        account.email,
+        accountLabel(account),
+      ]),
+    ),
+  }))
+
+export const saveGeneratedPasswordMessage = () =>
+  i18n(
+    'Save this password now, it is not shown again. You can change it in Westara after signing in.',
+  )
+
+export function accountCredentials(
+  email: string,
+  password: string,
+): T.ActionResultValue {
+  if (!password) {
+    throw new Error(
+      i18n(
+        'Westara did not return a generated password. Use Reset Account Password to set one.',
+      ),
+    )
+  }
+  return {
+    type: 'group',
+    value: [
+      {
+        type: 'single',
+        name: i18n('Email'),
+        description: null,
+        value: email,
+        masked: false,
+        copyable: true,
+        qr: false,
+        launchable: false,
+      },
+      {
+        type: 'single',
+        name: i18n('Password'),
+        description: null,
+        value: password,
+        masked: true,
+        copyable: true,
+        qr: false,
+        launchable: false,
+      },
+    ],
+  }
+}

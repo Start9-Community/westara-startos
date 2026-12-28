@@ -20,6 +20,7 @@ export const manifest = setupManifest({
         dockerBuild: {
           workdir: './westara',
           dockerfile: './westara/packaging/start9/Dockerfile',
+          buildArgs: { WESTARA_GIT_COMMIT: { env: 'WESTARA_GIT_COMMIT' } },
         },
       },
       arch: ['x86_64', 'aarch64'],

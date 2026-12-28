@@ -6,7 +6,6 @@ import { actions } from '../actions'
 import { restoreInit } from '../backups'
 import { primaryUrlTask } from '../primaryUrl'
 import { initializeService } from './initializeService'
-import { taskCreateAdmin } from './taskCreateAdmin'
 
 export const init = sdk.setupInit(
   restoreInit,
@@ -16,7 +15,6 @@ export const init = sdk.setupInit(
   primaryUrlTask,
   dependencies,
   initializeService,
-  taskCreateAdmin,
 )
 
 export const uninit = sdk.setupUninit(versionGraph)

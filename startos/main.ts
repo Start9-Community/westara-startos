@@ -164,7 +164,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         display: i18n('Background Updates'),
         fn: async () => ({
           result: 'success',
-          message: i18n('Prices and alerts are updating'),
+          message: i18n('The scheduler is running'),
         }),
       },
       requires: ['westara'],

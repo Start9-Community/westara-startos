@@ -1,6 +1,6 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { accountLabel, getAccounts, runAccountScript } from '../utils'
+import { runAccountScript, selectAccount } from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -17,17 +17,11 @@ export const disableAccount = sdk.Action.withInput(
     visibility: 'enabled',
   }),
   InputSpec.of({
-    account: Value.dynamicSelect(async ({ effects }) => ({
-      name: i18n('Account'),
-      default: null,
-      values: Object.fromEntries(
-        (await getAccounts(effects)).map((a) => [a.email, accountLabel(a)]),
-      ),
-    })),
+    account: selectAccount(),
     mode: Value.select({
       name: i18n('Change'),
       description: i18n(
-        'Disabling signs the account out everywhere. The last account that can manage a household cannot be disabled.',
+        'Disabling signs the account out everywhere. Keep at least one owner or admin enabled in each household.',
       ),
       default: 'disable',
       values: { disable: i18n('Disable'), enable: i18n('Enable') },

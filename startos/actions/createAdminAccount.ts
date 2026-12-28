@@ -1,6 +1,10 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { runAccountScript } from '../utils'
+import {
+  accountCredentials,
+  runAccountScript,
+  saveGeneratedPasswordMessage,
+} from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -66,34 +70,8 @@ export const createAdminAccount = sdk.Action.withInput(
     return {
       version: '1',
       title: i18n('Admin Account Created'),
-      message: i18n(
-        'Save this password now, it is not shown again. You can change it in Westara after signing in.',
-      ),
-      result: {
-        type: 'group',
-        value: [
-          {
-            type: 'single',
-            name: i18n('Email'),
-            description: null,
-            value: email,
-            masked: false,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-          {
-            type: 'single',
-            name: i18n('Password'),
-            description: null,
-            value: password,
-            masked: true,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-        ],
-      },
+      message: saveGeneratedPasswordMessage(),
+      result: accountCredentials(email, password),
     }
   },
 )

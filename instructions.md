@@ -27,18 +27,18 @@ Run **Add Household Member** for each person, up to six in a household including
 
 - **List Accounts** shows every login, whether it is disabled, and whether it uses two-factor authentication.
 - **Reset Account Password** gives an account a new password when it is forgotten. It can also turn off two-factor authentication for someone who lost their authenticator app and recovery codes.
-- **Disable or Enable Account** stops a login without deleting its data, and brings it back later.
+- **Disable or Enable Account** stops a login without deleting its data, and brings it back later. Keep at least one owner or admin enabled in each household.
 
 ### Choosing an address
 
-Westara opens at any of the server's `https://` addresses. **Set Primary URL** picks the one it uses in links it creates, such as a TradingView webhook. To sign in at an address that starts with `http://`, such as a `.onion` one, you must choose that address here.
+Westara opens at any of the server's `https://` addresses. **Set Primary URL** picks the one it uses in links it creates, such as a TradingView webhook. If an `http://` address, such as a `.onion` one, sends you back to the login page after sign-in, select that address with **Set Primary URL**.
 
 ### What leaves your server
 
-Your books are never uploaded, but Westara looks things up on the internet, and those services see what is asked and your server's IP address:
+Westara stores your books on your server. When a feature contacts an outside service, that service can see the request and your server's outbound IP address:
 
 - **Prices and exchange rates:** Yahoo Finance, CoinGecko and the European Central Bank see the securities, coins and currencies you track. OpenFIGI sees securities you add by ISIN or WKN.
-- **Bitcoin (BTC) wallets you watch:** mempool.space sees every address it looks up, or blockstream.info or mempool.emzy.de when it doesn't answer. For an extended public key, that is all the wallet's addresses. You can enter another public explorer when you add the wallet, but not one on your own network.
+- **Bitcoin (BTC) wallets you watch:** mempool.space sees every address it looks up, or blockstream.info or mempool.emzy.de when it doesn't answer. For an extended public key, Westara sends the addresses it scans, including unused ones, not the key itself. You can enter another public explorer when you add the wallet, but not one on your own network.
 - **Bitcoin XBT wallets you watch:** xbt.westara.io, run by Westara's developers, sees the addresses, or mempool.guide or mempool.kilombino.com when it doesn't answer. Prices come from xbt.live.
 - **The AI assistant** is off until you add your own xAI key. It then sends xAI what each question needs, which can include booking texts and names.
 

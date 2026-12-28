@@ -66,7 +66,7 @@ The package owns one file, `store.json` on the `main` volume. Westara itself is 
 | `integrationSecretsKey`, `bookSecretsKey`     | Install                    | Encrypt stored API keys and watched wallets, and IBANs, payees and notes on accounts and bookings. Amounts, names and budget plans are stored unencrypted |
 | `primaryUrl`                                  | **Set Primary URL** action | The address given to Westara as its own                                                                                                                   |
 
-The secrets are generated once and never replaced. If one is missing, the service refuses to start and names it, because a new key could not read the encrypted data; restore a backup. A hand edit survives and takes effect at the next start.
+The package generates secrets only when installing with no `store.json` and an empty `db` volume. A reinstall that keeps the volumes keeps the existing secrets. If a required secret is missing from existing data, restore a backup; a new key could not read the encrypted data. A hand edit survives and takes effect at the next start.
 
 ## Dependencies
 
@@ -84,7 +84,7 @@ Westara accepts sign-in at every `https://` address of the interface, whichever 
 
 ## Installation and First-Run Flow
 
-Install generates the secrets and leaves Westara with no accounts and no sign-up page, so nobody can claim it before the user does. Two tasks lead through setup. **Create Admin Account** needs the service running, so the service must be started first.
+A fresh install generates the secrets and leaves Westara with no accounts and no sign-up page, so nobody can claim it before the user does. Two tasks lead through setup. **Create Admin Account** needs the service running, so the service must be started first.
 
 ## Actions
 
@@ -95,7 +95,7 @@ Accounts exist only in the database, so every account action needs the service r
 - **Add Household Member** — run to give another person access to an existing household. Returns the generated password once. A repeat for an existing member changes nothing; an email that belongs to another household is refused.
 - **List Accounts** — read-only.
 - **Reset Account Password** — run for a forgotten password or a lost authenticator. Replaces the password, ends every session of that account, and optionally removes two-factor authentication. Each run generates another password. A disabled account stays disabled.
-- **Disable or Enable Account** — disabling ends every session and keeps all data; enabling brings back the last password. Repeating either is harmless. The last account able to manage a household cannot be disabled.
+- **Disable or Enable Account** — disabling ends every session and keeps all data; enabling brings back the last password. Repeating either is harmless. Westara refuses to disable the last enabled owner or admin on the server, but does not protect the last one of each household.
 
 ## Tasks
 
@@ -104,7 +104,7 @@ Neither task keeps the service from starting.
 | Task                     | Severity    | Raised                                                               | Cleared by                                                              |
 | ------------------------ | ----------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | **Set Primary URL**      | `optional`  | While no address is chosen, or the chosen one is no longer available | Choosing an available address, or that address coming back              |
-| **Create Admin Account** | `important` | Once, on a fresh install                                             | Running the action. It does not return, and a restore does not raise it |
+| **Create Admin Account** | `important` | Once, on a fresh install                                             | Running the action. It does not return, and neither a restore nor a reinstall that keeps the volumes raises it |
 
 ## Health Checks
 

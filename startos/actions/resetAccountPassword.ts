@@ -1,6 +1,11 @@
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { accountLabel, getAccounts, runAccountScript } from '../utils'
+import {
+  accountCredentials,
+  runAccountScript,
+  saveGeneratedPasswordMessage,
+  selectAccount,
+} from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -19,13 +24,7 @@ export const resetAccountPassword = sdk.Action.withInput(
     visibility: 'enabled',
   }),
   InputSpec.of({
-    account: Value.dynamicSelect(async ({ effects }) => ({
-      name: i18n('Account'),
-      default: null,
-      values: Object.fromEntries(
-        (await getAccounts(effects)).map((a) => [a.email, accountLabel(a)]),
-      ),
-    })),
+    account: selectAccount(),
     clearTwoFactor: Value.toggle({
       name: i18n('Turn Off Two-Factor Authentication'),
       description: i18n(
@@ -54,34 +53,8 @@ export const resetAccountPassword = sdk.Action.withInput(
         ? i18n(
             'Save this password now, it is not shown again. The account is still disabled: run Disable or Enable Account to let it sign in.',
           )
-        : i18n(
-            'Save this password now, it is not shown again. You can change it in Westara after signing in.',
-          ),
-      result: {
-        type: 'group',
-        value: [
-          {
-            type: 'single',
-            name: i18n('Email'),
-            description: null,
-            value: email,
-            masked: false,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-          {
-            type: 'single',
-            name: i18n('Password'),
-            description: null,
-            value: password,
-            masked: true,
-            copyable: true,
-            qr: false,
-            launchable: false,
-          },
-        ],
-      },
+        : saveGeneratedPasswordMessage(),
+      result: accountCredentials(email, password),
     }
   },
 )
