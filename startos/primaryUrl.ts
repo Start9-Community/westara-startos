@@ -9,7 +9,7 @@ export const primaryUrl = sdk.setupPrimaryUrl({
   metadata: {
     name: i18n('Set Primary URL'),
     description: i18n(
-      'Choose the URL Westara uses for sign-in links and callbacks. Westara restarts to apply the change.',
+      'Choose the address Westara uses in the links it creates. Westara restarts to apply the change.',
     ),
     warning: null,
     allowedStatuses: 'any',
@@ -24,6 +24,6 @@ export const primaryUrl = sdk.setupPrimaryUrl({
   set: (effects, url) => storeJson.merge(effects, { primaryUrl: url }),
 })
 
-export const primaryUrlTask = primaryUrl.setupTask('important', {
-  reason: i18n('Choose the address Westara uses for sign-in links.'),
+export const primaryUrlTask = primaryUrl.setupTask('optional', {
+  reason: i18n('Choose the address Westara uses in the links it creates.'),
 })

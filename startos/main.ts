@@ -4,10 +4,10 @@ import { primaryUrl } from './primaryUrl'
 import { sdk } from './sdk'
 import {
   captainAppUser,
+  databaseUrl,
   postgresDb,
   postgresInitdbArgs,
   postgresOwnerUser,
-  postgresPort,
   uiPort,
 } from './utils'
 
@@ -54,20 +54,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     'cron-sub',
   )
 
-  const databaseUrl = `postgresql://${captainAppUser}:${secrets.captainAppPassword}@127.0.0.1:${postgresPort}/${postgresDb}`
-  const databaseUrlUnpooled = `postgresql://${postgresOwnerUser}:${secrets.postgresOwnerPassword}@127.0.0.1:${postgresPort}/${postgresDb}`
-
-  const appEnv: Record<string, string> = {
-    DATABASE_URL: databaseUrl,
-    DATABASE_URL_UNPOOLED: databaseUrlUnpooled,
-    NEXTAUTH_URL: resolvedUrl,
-    AUTH_URL: resolvedUrl,
-    NEXTAUTH_SECRET: secrets.nextauthSecret,
-    AUTH_SECRET: secrets.nextauthSecret,
-    CRON_SECRET: secrets.cronSecret,
-    INTEGRATION_SECRETS_KEY: secrets.integrationSecretsKey,
-    BOOK_SECRETS_KEY: secrets.bookSecretsKey,
-    INTERNAL_CRON_ENABLED: 'true',
+  const databaseEnv = {
+    DATABASE_URL: databaseUrl(captainAppUser, secrets.captainAppPassword),
+    DATABASE_URL_UNPOOLED: databaseUrl(
+      postgresOwnerUser,
+      secrets.postgresOwnerPassword,
+    ),
   }
 
   return sdk.Daemons.of(effects)
@@ -101,12 +93,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
           if (exitCode !== 0) {
             return {
               result: 'starting',
-              message: i18n('Waiting for PostgreSQL to be ready'),
+              message: i18n('The database is starting'),
             }
           }
           return {
             result: 'success',
-            message: i18n('PostgreSQL is ready'),
+            message: i18n('The database is ready'),
           }
         },
       },
@@ -116,28 +108,48 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: prepareDbSub,
       exec: {
         command: ['node', 'scripts/prepare-self-host-db.mjs'],
-        env: {
-          DATABASE_URL: databaseUrl,
-          DATABASE_URL_UNPOOLED: databaseUrlUnpooled,
-        },
+        env: databaseEnv,
       },
       requires: ['postgres'],
     })
     .addDaemon('westara', {
       subcontainer: appSub,
       exec: {
-        command: ['./entrypoint.sh'],
-        env: appEnv,
+        command: ['node', 'apps/westara/server.js'],
+        env: {
+          ...databaseEnv,
+          HOSTNAME: '::',
+          NEXTAUTH_URL: resolvedUrl,
+          AUTH_URL: resolvedUrl,
+          NEXTAUTH_SECRET: secrets.nextauthSecret,
+          AUTH_SECRET: secrets.nextauthSecret,
+          CRON_SECRET: secrets.cronSecret,
+          INTEGRATION_SECRETS_KEY: secrets.integrationSecretsKey,
+          BOOK_SECRETS_KEY: secrets.bookSecretsKey,
+          INTERNAL_CRON_ENABLED: 'true',
+        },
       },
       ready: {
         display: i18n('Web Interface'),
-        fn: async () =>
-          sdk.healthCheck.checkPortListening(effects, uiPort, {
-            successMessage: i18n('Westara is ready'),
-            errorMessage: i18n('Westara is not ready'),
-          }),
+        gracePeriod: 60_000,
+        trigger: sdk.trigger.statusTrigger(30_000, {
+          starting: 5_000,
+          failure: 5_000,
+        }),
+        fn: (signal) =>
+          sdk.healthCheck.checkWebUrl(
+            effects,
+            `http://127.0.0.1:${uiPort}/api/health/ready`,
+            {
+              timeout: 5_000,
+              accept: (r) => r.ok,
+              signal,
+              successMessage: i18n('Westara is ready'),
+              errorMessage: i18n('Westara is not ready'),
+            },
+          ),
       },
-      requires: ['postgres', 'prepare-db'],
+      requires: ['prepare-db'],
     })
     .addDaemon('cron', {
       subcontainer: cronSub,
@@ -146,14 +158,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
         env: {
           INTERNAL_CRON_ENABLED: 'true',
           CRON_SECRET: secrets.cronSecret,
-          WESTARA_INTERNAL_URL: `http://127.0.0.1:${uiPort}`,
         },
       },
       ready: {
-        display: i18n('Scheduler'),
+        display: i18n('Background Updates'),
         fn: async () => ({
           result: 'success',
-          message: i18n('Scheduler is running'),
+          message: i18n('The scheduler is running'),
         }),
       },
       requires: ['westara'],

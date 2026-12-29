@@ -5,7 +5,7 @@ export const manifest = setupManifest({
   id: 'westara',
   title: 'Westara',
   license: 'AGPL-3.0-only',
-  packageRepo: 'https://github.com/westara/westara-startos',
+  packageRepo: 'https://github.com/Start9-Community/westara-startos',
   upstreamRepo: 'https://github.com/westara/westara',
   marketingUrl: 'https://westara.io',
   donationUrl: null,
@@ -16,12 +16,21 @@ export const manifest = setupManifest({
   },
   images: {
     main: {
-      source: { ociLayout: { path: './westara.oci.tar' } },
-      arch: ['x86_64'],
+      source: {
+        dockerBuild: {
+          workdir: './westara',
+          dockerfile: './westara/packaging/start9/Dockerfile',
+          buildArgs: { WESTARA_GIT_COMMIT: { env: 'WESTARA_GIT_COMMIT' } },
+        },
+      },
+      arch: ['x86_64', 'aarch64'],
     },
     postgres: {
-      source: { ociLayout: { path: './postgres.oci.tar' } },
-      arch: ['x86_64'],
+      source: {
+        dockerTag:
+          'postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93',
+      },
+      arch: ['x86_64', 'aarch64'],
     },
   },
 })
