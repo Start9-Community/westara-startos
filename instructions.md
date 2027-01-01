@@ -37,10 +37,11 @@ Westara opens at any of the server's `https://` addresses. **Set Primary URL** p
 
 Westara stores your books on your server. When a feature contacts an outside service, that service can see the request and your server's outbound IP address:
 
+- **New passwords:** when you set or change a password, Westara checks it against Have I Been Pwned. Only the first 5 characters of the password's SHA-1 hash are sent. The check can be turned off with `HIBP_BREACH_CHECK=off`, which the package does not set.
 - **Prices and exchange rates:** Yahoo Finance, CoinGecko and the European Central Bank see the securities, coins and currencies you track. OpenFIGI sees securities you add by ISIN or WKN.
-- **Bitcoin (BTC) wallets you watch:** mempool.space sees every address it looks up, or blockstream.info or mempool.emzy.de when it doesn't answer. For an extended public key, Westara sends the addresses it scans, including unused ones, not the key itself. You can enter another public explorer when you add the wallet, but not one on your own network.
+- **Bitcoin (BTC) wallets you watch:** mempool.space sees every address it looks up, or blockstream.info or mempool.emzy.de when it doesn't answer. For an extended public key, Westara sends the addresses it scans, including unused ones, not the key itself. You can enter another explorer when you add the wallet, including one on your own network; that explorer is then used alone.
 - **Bitcoin XBT wallets you watch:** xbt.westara.io, run by Westara's developers, sees the addresses, or mempool.guide or mempool.kilombino.com when it doesn't answer. Prices come from xbt.live.
-- **The AI assistant** is off until you add your own xAI key. It then sends xAI what each question needs, which can include booking texts and names.
+- **Built-in AI:** this self-hosted install has no built-in AI.
 
 If you publish Westara through a tunnel to keep your home IP private, send its outbound traffic through that tunnel too. If you use the tunnel for another reason, there is nothing to change.
 
