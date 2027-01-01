@@ -9,7 +9,7 @@
 > upstream documentation is accurate and fully applicable — see the
 > Documentation section of `instructions.md` for links.
 
-Westara keeps a household's budget, investments and net worth in one place. The package runs [upstream](https://github.com/westara/westara) in its self-hosted ("sovereign") mode beside a private PostgreSQL database and Westara's own job scheduler.
+Westara keeps a household's budget, investments and net worth in one place. The package runs [upstream](https://github.com/westara/westara) as Westara on your own server beside its own PostgreSQL database and Westara's own job scheduler.
 
 ---
 
@@ -32,7 +32,7 @@ Westara keeps a household's budget, investments and net worth in one place. The 
 
 ## Image and Container Runtime
 
-The package builds the Westara image from unmodified upstream source with upstream's own Dockerfile, and uses the official PostgreSQL image. Both run on x86_64 and aarch64.
+The package uses the published Westara image `ghcr.io/westara/westara`, pinned by digest, and the official PostgreSQL image. Both are published for x86_64 and aarch64. The Westara app image has been verified on ARM (arm64); the aarch64 StartOS package has not been tested on ARM StartOS hardware yet.
 
 | Subcontainer     | Image      | Purpose                                                                      |
 | ---------------- | ---------- | ---------------------------------------------------------------------------- |
@@ -124,7 +124,7 @@ The database is dumped with `pg_dump` and replayed into a new cluster on restore
 
 1. Password sign-in only: no Google or Apple sign-in, no magic links. This is upstream's self-hosted behavior.
 2. The eToro, Interactive Brokers and WealthAPI connections and the MCP connector are switched on upstream by environment variables the package does not set.
-3. The Bitcoin explorers are upstream's public defaults. A user can enter another one per wallet, but Westara refuses private addresses there, and the package does not set upstream's server-wide variable that would allow one.
+3. The Bitcoin explorers are upstream's public defaults. On a self-hosted install a user can point a wallet, or the server-wide `BTC_ESPLORA_URL` / `XBT_ESPLORA_URL`, at an explorer on the local network. The package sets none of these variables, and it does not set `BTC_ESPLORA_NO_PUBLIC_FALLBACK`, so a failing explorer still falls back to the other public explorers.
 4. Daily jobs run on Berlin time, upstream's default.
 
 ---
@@ -133,7 +133,7 @@ The database is dumped with `pg_dump` and replayed into a new cluster on restore
 
 ```yaml
 package_id: westara
-image: built from the westara/ submodule
+image: ghcr.io/westara/westara (published, digest-pinned)
 architectures: [x86_64, aarch64]
 subcontainers: [postgres-sub, prepare-db-sub, westara-sub, cron-sub]
 volumes:

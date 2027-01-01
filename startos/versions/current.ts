@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.1.27:1',
+  version: '1.2.37:0',
   releaseNotes: {
     en_US:
-      'First release on the Start9 Community Registry. Westara also runs on ARM servers. Account actions let you pick the account from a list and always generate the password, which you can change in Westara. List Accounts shows disabled accounts. The Check Health action is gone: the Web Interface health check covers it.',
-    es_ES:
-      'Primera versión en el registro comunitario de Start9. Westara también funciona en servidores ARM. Las acciones de cuentas permiten elegir la cuenta de una lista y siempre generan la contraseña, que puede cambiar en Westara. Listar cuentas muestra las cuentas deshabilitadas. La acción Comprobar estado desaparece: la comprobación de la interfaz web la sustituye.',
+      'Update to Westara 1.2.37. This self-hosted install has no built-in AI. On your own server, Sachwerte (home, vehicles and valuables) are hidden. You can sign in with a passkey. New passwords are checked against known data breaches. Bitcoin watch-only wallets can use an explorer on your own network.',
     de_DE:
-      'Erste Version in der Start9 Community Registry. Westara läuft auch auf ARM-Servern. Bei Kontoaktionen wählen Sie das Konto aus einer Liste, und das Passwort wird immer erzeugt; Sie können es in Westara ändern. „Konten auflisten“ zeigt deaktivierte Konten. Die Aktion „Gesundheitsprüfung“ entfällt: Die Prüfung der Weboberfläche deckt sie ab.',
+      'Update auf Westara 1.2.37. Diese selbst gehostete Installation hat keine eingebaute KI. Auf Ihrem eigenen Server sind Sachwerte (Haus, Fahrzeuge und Wertgegenstände) ausgeblendet. Sie können sich mit einem Passkey anmelden. Neue Passwörter werden gegen bekannte Datenlecks geprüft. Beobachtete Bitcoin-Wallets können einen Explorer in Ihrem eigenen Netzwerk nutzen.',
+    es_ES:
+      'Actualización a Westara 1.2.37. Esta instalación autoalojada no tiene IA integrada. En su propio servidor, los bienes materiales (vivienda, vehículos y objetos de valor) están ocultos. Puede iniciar sesión con una passkey. Las contraseñas nuevas se comprueban contra filtraciones de datos conocidas. Las carteras de Bitcoin de solo lectura pueden usar un explorador de su propia red.',
     pl_PL:
-      'Pierwsze wydanie w rejestrze społecznościowym Start9. Westara działa także na serwerach ARM. Akcje kont pozwalają wybrać konto z listy i zawsze generują hasło, które można zmienić w Westarze. Lista kont pokazuje wyłączone konta. Akcja sprawdzania stanu została usunięta: zastępuje ją kontrola interfejsu webowego.',
+      'Aktualizacja do Westara 1.2.37. Ta instalacja na własnym serwerze nie ma wbudowanej AI. Na własnym serwerze aktywa rzeczowe (dom, pojazdy i kosztowności) są ukryte. Możesz logować się kluczem dostępu (passkey). Nowe hasła są sprawdzane pod kątem znanych wycieków danych. Obserwowane portfele Bitcoin mogą korzystać z eksploratora w Twojej własnej sieci.',
     fr_FR:
-      "Première version sur le registre communautaire Start9. Westara fonctionne aussi sur les serveurs ARM. Les actions de compte permettent de choisir le compte dans une liste et génèrent toujours le mot de passe, modifiable dans Westara. Lister les comptes affiche les comptes désactivés. L'action de vérification de l'état disparaît : le contrôle de l'interface web la remplace.",
+      "Mise à jour vers Westara 1.2.37. Cette installation auto-hébergée n'a pas d'IA intégrée. Sur votre propre serveur, les biens matériels (logement, véhicules et objets de valeur) sont masqués. Vous pouvez vous connecter avec une clé d'accès (passkey). Les nouveaux mots de passe sont vérifiés par rapport aux fuites de données connues. Les portefeuilles Bitcoin en lecture seule peuvent utiliser un explorateur de votre propre réseau.",
   },
   migrations: {
     up: async ({ effects }) => {},

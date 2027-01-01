@@ -17,11 +17,7 @@ export const manifest = setupManifest({
   images: {
     main: {
       source: {
-        dockerBuild: {
-          workdir: './westara',
-          dockerfile: './westara/packaging/start9/Dockerfile',
-          buildArgs: { WESTARA_GIT_COMMIT: { env: 'WESTARA_GIT_COMMIT' } },
-        },
+        dockerTag: 'ghcr.io/westara/westara:1.2.37@sha256:__DIGEST_V1_2_37__',
       },
       arch: ['x86_64', 'aarch64'],
     },
