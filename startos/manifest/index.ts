@@ -17,7 +17,7 @@ export const manifest = setupManifest({
   images: {
     main: {
       source: {
-        dockerTag: 'ghcr.io/westara/westara:1.2.38@sha256:__DIGEST_V1_2_38__',
+        dockerTag: 'ghcr.io/westara/westara:1.2.39@sha256:__DIGEST_V1_2_39__',
       },
       arch: ['x86_64', 'aarch64'],
     },
