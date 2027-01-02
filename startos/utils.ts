@@ -9,6 +9,7 @@ export const postgresOwnerUser = 'westara_owner'
 export const captainAppUser = 'captain_app'
 export const postgresDb = 'westara'
 export const postgresInitdbArgs = ['--encoding=UTF8', '--locale=C.UTF-8']
+export const rootCaPath = '/app/startos-root-ca.crt'
 
 export const databaseUrl = (user: string, password: string) =>
   `postgresql://${user}:${password}@127.0.0.1:${postgresPort}/${postgresDb}`

@@ -8,6 +8,7 @@ import {
   postgresDb,
   postgresInitdbArgs,
   postgresOwnerUser,
+  rootCaPath,
   uiPort,
 } from './utils'
 
@@ -46,6 +47,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     sdk.Mounts.of(),
     'westara-sub',
   )
+  await appSub.writeFile(rootCaPath, await sdk.getRootCa(effects))
 
   const cronSub = sdk.SubContainer.of(
     effects,
@@ -127,6 +129,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           INTEGRATION_SECRETS_KEY: secrets.integrationSecretsKey,
           BOOK_SECRETS_KEY: secrets.bookSecretsKey,
           INTERNAL_CRON_ENABLED: 'true',
+          NODE_EXTRA_CA_CERTS: rootCaPath,
         },
       },
       ready: {

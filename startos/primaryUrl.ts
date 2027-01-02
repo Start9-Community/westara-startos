@@ -9,7 +9,7 @@ export const primaryUrl = sdk.setupPrimaryUrl({
   metadata: {
     name: i18n('Set Primary URL'),
     description: i18n(
-      'Choose the address Westara uses in the links it creates. Westara restarts to apply the change.',
+      'Choose the address Westara uses in the links it creates. Passkeys work only at this address. Westara restarts to apply the change.',
     ),
     warning: null,
     allowedStatuses: 'any',

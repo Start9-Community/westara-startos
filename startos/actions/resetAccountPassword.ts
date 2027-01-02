@@ -28,7 +28,7 @@ export const resetAccountPassword = sdk.Action.withInput(
     clearTwoFactor: Value.toggle({
       name: i18n('Turn Off Two-Factor Authentication'),
       description: i18n(
-        'Only needed when the authenticator app and the recovery codes are lost.',
+        'Also deletes the passkeys of this account, which otherwise keep working after the reset. Needed when the authenticator app and the recovery codes are lost, or when a passkey must be revoked.',
       ),
       default: false,
     }),

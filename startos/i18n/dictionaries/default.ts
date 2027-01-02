@@ -15,7 +15,7 @@ const dict = {
   'Sign in to Westara': 9,
   // primaryUrl.ts
   'Set Primary URL': 10,
-  'Choose the address Westara uses in the links it creates. Westara restarts to apply the change.': 11,
+  'Choose the address Westara uses in the links it creates. Passkeys work only at this address. Westara restarts to apply the change.': 11,
   URL: 12,
   'Choose the address Westara uses in the links it creates.': 13,
   // init/initializeService.ts
@@ -62,7 +62,7 @@ const dict = {
   'Replaces the current password and signs the account out everywhere.': 50,
   Account: 51,
   'Turn Off Two-Factor Authentication': 52,
-  'Only needed when the authenticator app and the recovery codes are lost.': 53,
+  'Also deletes the passkeys of this account, which otherwise keep working after the reset. Needed when the authenticator app and the recovery codes are lost, or when a passkey must be revoked.': 53,
   'Password Reset': 54,
   'Save this password now, it is not shown again. The account is still disabled: run Disable or Enable Account to let it sign in.': 55,
   // actions/disableAccount.ts

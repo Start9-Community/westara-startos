@@ -8,7 +8,7 @@ export const short = {
 
 export const long = {
   en_US:
-    'Track accounts, budgets, savings goals, holdings and net worth for yourself or a household of up to six people. Import bank and broker statements from files, follow a watch list, and watch Bitcoin addresses without handing over keys. Your books are stored in a database on your server, and Westara sends no usage telemetry. There is no subscription on that install. To show current values, Westara asks public services for the prices and exchange rates of what you track.',
+    'Track accounts, budgets, savings goals, holdings and net worth for yourself or a household of up to six people. Import bank and broker statements from files, follow a watch list, and watch Bitcoin addresses without handing over keys. Your books are stored in a database on your server, and Westara sends no usage telemetry. No subscription is needed. To show current values, Westara asks public services for the prices and exchange rates of what you track.',
   es_ES:
     'Controle cuentas, presupuestos, objetivos de ahorro, inversiones y patrimonio, para usted o para un hogar de hasta seis personas. Importe extractos de bancos y brókeres desde archivos, siga una lista de valores y observe direcciones de Bitcoin sin entregar claves. Sus cuentas se guardan en una base de datos en su servidor y Westara no envía telemetría de uso. Esta instalación no tiene suscripción. Para mostrar valores actuales, Westara consulta a servicios públicos los precios y tipos de cambio de lo que usted sigue.',
   de_DE:
